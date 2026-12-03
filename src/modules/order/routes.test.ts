@@ -59,22 +59,64 @@ describe('order routes', () => {
     expect((await request(app).post('/api/v1/orders').set(auth()).send(body)).status).toBe(201);
   });
 
-  it('GET builds a delivery date range and completed filter', async () => {
+  it('GET combines customer name, category, status and delivery dates', async () => {
     vi.mocked(orderService.listOrders).mockResolvedValue({ data: [] } as any);
-    await request(app)
-      .get('/api/v1/orders?deliveryDateStart=2026-01-01&deliveryDateEnd=2026-01-31&status=completed')
+    const response = await request(app)
+      .get('/api/v1/orders')
+      .query({
+        customerName: 'ACME (HQ)',
+        materialCategory: 'วัสดุอุปกรณ์',
+        deliveryDateStart: '2026-01-01',
+        deliveryDateEnd: '2026-01-31',
+        status: 'completed',
+        page: 2
+      })
       .set(auth());
 
-    const arg = vi.mocked(orderService.listOrders).mock.calls[0][0] as any;
-    expect(arg.where.deliveryDate.$gte).toBeInstanceOf(Date);
-    expect(arg.where.deliveryDate.$lte.getTime()).toBeGreaterThan(arg.where.deliveryDate.$gte.getTime());
-    expect(arg.where.completedAt.$ne).toBeNull();
+    expect(response.status).toBe(200);
+    const { where, pagination } = vi.mocked(orderService.listOrders).mock.calls[0][0];
+    expect(pagination.page).toBe(2);
+    expect(where?.customerBillName?.$eq?.test('บริษัท Acme (HQ) จำกัด')).toBe(true);
+    expect(where?.customerBillName?.$eq?.test('Acme HQ')).toBe(false);
+    expect(where?.materialCategory?.$eq).toBe('วัสดุอุปกรณ์');
+    expect(where?.deliveryDate?.$gte?.toISOString()).toBe('2025-12-31T17:00:00.000Z');
+    expect(where?.deliveryDate?.$lte?.toISOString()).toBe('2026-01-31T16:59:59.999Z');
+    expect(where?.completedAt?.$ne).toBeNull();
+    expect(where?.cancelledAt?.$eq).toBeNull();
   });
 
-  it('GET ignores a half-specified date range', async () => {
+  it('GET supports a start date by itself', async () => {
     vi.mocked(orderService.listOrders).mockResolvedValue({ data: [] } as any);
     await request(app).get('/api/v1/orders?deliveryDateStart=2026-01-01').set(auth());
-    expect((vi.mocked(orderService.listOrders).mock.calls[0][0] as any).where).toEqual({});
+    const { where } = vi.mocked(orderService.listOrders).mock.calls[0][0];
+    expect(where?.deliveryDate?.toMongoOperator()).toEqual({ $gte: new Date('2025-12-31T17:00:00.000Z') });
+  });
+
+  it('GET supports an end date with the drafted status', async () => {
+    vi.mocked(orderService.listOrders).mockResolvedValue({ data: [] } as any);
+    await request(app).get('/api/v1/orders?deliveryDateEnd=2026-01-01&status=drafted').set(auth());
+    const { where } = vi.mocked(orderService.listOrders).mock.calls[0][0];
+    expect(where?.deliveryDate?.toMongoOperator()).toEqual({ $lte: new Date('2026-01-01T16:59:59.999Z') });
+    expect(where?.completedAt?.toMongoOperator()).toBeNull();
+    expect(where?.cancelledAt?.toMongoOperator()).toBeNull();
+  });
+
+  it('GET matches cancelled orders regardless of completion', async () => {
+    vi.mocked(orderService.listOrders).mockResolvedValue({ data: [] } as any);
+    await request(app).get('/api/v1/orders?status=cancelled').set(auth());
+    const { where } = vi.mocked(orderService.listOrders).mock.calls[0][0];
+    expect(where?.completedAt).toBeUndefined();
+    expect(where?.cancelledAt?.toMongoOperator()).toEqual({ $ne: null });
+  });
+
+  it.each([
+    'deliveryDateStart=2026-02-30',
+    'deliveryDateStart=2026-02-01&deliveryDateEnd=2026-01-31',
+    'status=unknown'
+  ])('GET rejects invalid filters (%s)', async (query) => {
+    const response = await request(app).get(`/api/v1/orders?${query}`).set(auth());
+    expect(response.status).toBe(400);
+    expect(orderService.listOrders).not.toHaveBeenCalled();
   });
 
   it('GET /summary is not swallowed by /:orderId', async () => {

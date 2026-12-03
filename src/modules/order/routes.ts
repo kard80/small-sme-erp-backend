@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { Types } from 'mongoose';
-import { parseObjectIdParam, paginationSchema, sendZodError } from '../../shared/http';
-import { combinedPurchaseListSchema, createDeliveryNoteSchema, customReceiptSchema, orderInputSchema, orderUpdateSchema } from './schemas';
+import { parseObjectIdParam, sendZodError } from '../../shared/http';
+import { combinedPurchaseListSchema, createDeliveryNoteSchema, customReceiptSchema, orderInputSchema, orderListQuerySchema, orderUpdateSchema } from './schemas';
 import { orderService } from './service';
 import { Pagination } from '../../shared/pagination';
 import { ComparableFilter } from '../../shared/filters';
 import moment from '../../shared/moment';
+import { ListOrdersProps } from './types';
 
 export const createOrderRouter = () => {
   const router = Router();
@@ -20,24 +21,32 @@ export const createOrderRouter = () => {
   });
 
   router.get('/', async (req, res) => {
-    const parsed = paginationSchema.safeParse(req.query);
+    const parsed = orderListQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       return sendZodError(res, parsed.error);
     }
 
-    const { page, pageSize, deliveryDateStart, deliveryDateEnd, status } = parsed.data;
+    const { page, pageSize, customerName, materialCategory, deliveryDateStart, deliveryDateEnd, status } = parsed.data;
     const pagination = new Pagination(page, pageSize);
-    let where: Record<string, ComparableFilter<unknown>> = {};
-    if (deliveryDateStart && deliveryDateEnd) {
-      where = {
-        deliveryDate: new ComparableFilter({
-          $gte: moment(deliveryDateStart, 'YYYY-MM-DD').startOf('day').toDate(),
-          $lte: moment(deliveryDateEnd, 'YYYY-MM-DD').endOf('day').toDate()
-        })
-      };
+    const where: NonNullable<ListOrdersProps['where']> = {};
+    if (customerName) {
+      const literalName = customerName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      where.customerBillName = new ComparableFilter({ $eq: new RegExp(literalName, 'i') });
     }
-    if (status === 'completed') {
-      where = { ...where, completedAt: new ComparableFilter({ $ne: null }) };
+    if (materialCategory) {
+      where.materialCategory = new ComparableFilter({ $eq: materialCategory });
+    }
+    if (deliveryDateStart || deliveryDateEnd) {
+      where.deliveryDate = new ComparableFilter({
+        ...(deliveryDateStart && { $gte: moment(deliveryDateStart, 'YYYY-MM-DD').startOf('day').toDate() }),
+        ...(deliveryDateEnd && { $lte: moment(deliveryDateEnd, 'YYYY-MM-DD').endOf('day').toDate() })
+      });
+    }
+    if (status === 'cancelled') {
+      where.cancelledAt = new ComparableFilter({ $ne: null });
+    } else if (status) {
+      where.cancelledAt = new ComparableFilter({ $eq: null });
+      where.completedAt = new ComparableFilter(status === 'completed' ? { $ne: null } : { $eq: null });
     }
     return res.json(
       await orderService.listOrders({

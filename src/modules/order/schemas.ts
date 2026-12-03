@@ -1,5 +1,25 @@
 import moment from '../../shared/moment';
 import { z } from 'zod';
+import { paginationSchema } from '../../shared/http';
+
+const deliveryDateFilter = z.string().refine(
+  (value) => moment(value, 'YYYY-MM-DD', true).isValid(),
+  'วันที่ไม่ถูกต้อง'
+);
+
+export const orderListQuerySchema = paginationSchema
+  .extend({
+    customerName: z.string().trim().min(1).max(200).optional(),
+    materialCategory: z.string().trim().min(1).optional(),
+    status: z.enum(['drafted', 'completed', 'cancelled']).optional(),
+    deliveryDateStart: deliveryDateFilter.optional(),
+    deliveryDateEnd: deliveryDateFilter.optional()
+  })
+  .refine(({ deliveryDateStart, deliveryDateEnd }) =>
+    !deliveryDateStart || !deliveryDateEnd || deliveryDateStart <= deliveryDateEnd, {
+    path: ['deliveryDateEnd'],
+    message: 'วันส่งสินค้าถึงต้องตรงกับหรืออยู่หลังวันเริ่มต้น'
+  });
 
 // Parse a YYYY-MM-DD string as midnight in Thai timezone (UTC+7)
 const thaiDate = z.string().transform(val => moment.parseZone(val.replace(/T.*$/, '') + 'T00:00:00.000+07:00').toDate());
