@@ -27,6 +27,13 @@ Most entities are soft-deleted via a `deletedAt` timestamp filtered as `deletedA
 
 Tests use Vitest with Supertest. Name test files `*.test.ts` next to the file or module they test; the Vitest config includes `src/**/*.test.ts` and excludes `dist/` and `node_modules/`. Integration tests that hit MongoDB are guarded with `describeIfMongo` (skipped when `MONGODB_URI` is not set). Add coverage for both successful behavior and important error paths when changing routes, schemas, service logic, or cross-module workflows such as order creation, credit status updates, and finance payment application. Run `npm test` before submitting changes.
 
+## Screen design
+
+This applies to local and cloud sessions, and wins where another file differs. It covers any work here that changes a screen in an app, and any message this repo sends that a user reads.
+
+- **Mockup first:** before building a screen or changing its layout, wording or flow, show Kard a mockup and wait for the OK. It must be clear, easy to use and easy to understand.
+- **Short wording:** keep the words on screen concise, and show no unnecessary messages.
+
 ## Testing order
 
 This applies to local and cloud sessions, and wins where another file differs.
