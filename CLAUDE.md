@@ -27,6 +27,14 @@ Most entities are soft-deleted via a `deletedAt` timestamp filtered as `deletedA
 
 Tests use Vitest with Supertest. Name test files `*.test.ts` next to the file or module they test; the Vitest config includes `src/**/*.test.ts` and excludes `dist/` and `node_modules/`. Integration tests that hit MongoDB are guarded with `describeIfMongo` (skipped when `MONGODB_URI` is not set). Add coverage for both successful behavior and important error paths when changing routes, schemas, service logic, or cross-module workflows such as order creation, credit status updates, and finance payment application. Run `npm test` before submitting changes.
 
+## Testing order
+
+This applies to local and cloud sessions, and wins where another file differs.
+
+- **Pipeline:** lint and unit tests belong in the pipeline and must pass before the merge. The pipeline here only deploys for now, so until it runs them, `npm run build` and `npm test` must pass locally before the merge.
+- **Real screens, at the same time:** when a change here affects an app screen, start checking that screen in a real browser as soon as the pull request is open. Don't wait for the pipeline, and never leave it until after the merge.
+- **The merge waits for both.** Never ask for a merge while either is unfinished. After a fix, the pipeline runs again and the changed screens are checked again.
+
 ## Commit & Pull Request Guidelines
 
 Recent commits follow Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `refactor(scope): ...`) with short, imperative summaries. Keep commit subjects concise and action-oriented. Pull requests should describe the behavior change, list affected endpoints or modules, mention new tests, and link any relevant issue. Include example requests or responses when API behavior changes.
