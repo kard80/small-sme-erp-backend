@@ -32,6 +32,7 @@ Tests use Vitest with Supertest. Name test files `*.test.ts` next to the file or
 This applies to local and cloud sessions, and wins where another file differs. It covers any work here that changes a screen in an app, and any message this repo sends that a user reads.
 
 - **Mockup first:** before building a screen or changing its layout, wording or flow, show Kard a mockup and wait for the OK. It must be clear, easy to use and easy to understand.
+- **Lay the mockup out by flow:** the start screen comes first, with a flow number under each button. Then one row and one colour per flow, headed by when to use it and which button starts it. Number every picture, such as "ทาง 2 · ภาพที่ 1 จาก 3".
 - **Short wording:** keep the words on screen concise, and show no unnecessary messages.
 
 ## Testing order
